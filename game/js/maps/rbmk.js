@@ -1,4 +1,4 @@
-/* maps/rbmk.js —— RBMK-1000 核電站地圖定義（純內容，引擎無關）
+/* maps/rbmk.js —— 方塊突擊 RBMK-1000 工業設施地圖定義（純內容，引擎無關）
  * 新增地圖：複製本檔改 id / MAP / buildLayout，並在 index.html 引入即可。
  */
 (function () {
@@ -6,9 +6,9 @@
   window.CS_MAP_DEFS = window.CS_MAP_DEFS || {};
   window.CS_MAP_DEFS.rbmk = {
     id: 'rbmk',
-    label: 'RBMK-1000 核電站',
+    label: '方塊突擊 · 主廠房',
     MAP: {
-    name: 'RBMK-1000 核電站',
+    name: '方塊突擊 · 主廠房',
     bounds: { minX: -46, maxX: 46, minZ: -46, maxZ: 46 },
     spawns: {
       blue: [

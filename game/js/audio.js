@@ -7,6 +7,7 @@
   var noiseBuf = null;
   var enabled = true;
   var recDest = null;
+  var volSetting = 1.0;   /* 0-1，master 基础增益 0.6 再乘这个 */
 
   function init() {
     if (ctx) return;
@@ -14,7 +15,7 @@
     if (!AC) { enabled = false; return; }
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = 0.6 * volSetting;
     master.connect(ctx.destination);
 
     // 2 秒白噪声缓存，所有噪声类音效复用
@@ -84,6 +85,11 @@
 
   var W = window;
 
+  /* 2026-11-20 錄影要求：槍聲整體降音。
+     原本槍聲峰值 0.5–0.9，其他音效只有 0.1–0.3，錄影時太響、容易爆音。
+     調這個係數就能整體加減槍聲音量，不用逐條改。 */
+  var GUN_VOL = 0.35;
+
   W.SFX = {
     resume: resume,
 
@@ -91,20 +97,20 @@
     shot: function (kind) {
       if (!enabled) return;
       if (kind === 'awp') {
-        noiseBurst({ dur: 0.42, freq: 2400, freqEnd: 180, vol: 0.85, filterType: 'lowpass' });
-        tone({ from: 120, to: 40, dur: 0.36, type: 'triangle', vol: 0.55 });
+        noiseBurst({ dur: 0.42, freq: 2400, freqEnd: 180, vol: 0.85 * GUN_VOL, filterType: 'lowpass' });
+        tone({ from: 120, to: 40, dur: 0.36, type: 'triangle', vol: 0.55 * GUN_VOL });
       } else if (kind === 'rifle') {
-        noiseBurst({ dur: 0.20, freq: 3200, freqEnd: 500, vol: 0.62 });
-        tone({ from: 180, to: 55, dur: 0.16, type: 'square', vol: 0.28 });
+        noiseBurst({ dur: 0.20, freq: 3200, freqEnd: 500, vol: 0.62 * GUN_VOL });
+        tone({ from: 180, to: 55, dur: 0.16, type: 'square', vol: 0.28 * GUN_VOL });
       } else if (kind === 'smg') {
-        noiseBurst({ dur: 0.11, freq: 4200, freqEnd: 900, vol: 0.42 });
-        tone({ from: 300, to: 120, dur: 0.07, type: 'square', vol: 0.12 });
+        noiseBurst({ dur: 0.11, freq: 4200, freqEnd: 900, vol: 0.42 * GUN_VOL });
+        tone({ from: 300, to: 120, dur: 0.07, type: 'square', vol: 0.12 * GUN_VOL });
       } else if (kind === 'shotgun') {
-        noiseBurst({ dur: 0.38, freq: 1800, freqEnd: 200, vol: 0.9 });
-        tone({ from: 100, to: 35, dur: 0.3, type: 'triangle', vol: 0.5 });
+        noiseBurst({ dur: 0.38, freq: 1800, freqEnd: 200, vol: 0.9 * GUN_VOL });
+        tone({ from: 100, to: 35, dur: 0.3, type: 'triangle', vol: 0.5 * GUN_VOL });
       } else { // pistol
-        noiseBurst({ dur: 0.14, freq: 3600, freqEnd: 700, vol: 0.5 });
-        tone({ from: 260, to: 90, dur: 0.09, type: 'square', vol: 0.16 });
+        noiseBurst({ dur: 0.14, freq: 3600, freqEnd: 700, vol: 0.5 * GUN_VOL });
+        tone({ from: 260, to: 90, dur: 0.09, type: 'square', vol: 0.16 * GUN_VOL });
       }
     },
 
@@ -264,7 +270,87 @@
       return recDest.stream;
     },
 
+    /* ---------- 選單背景音樂（2026-11-20） ----------
+       全部由 WebAudio 振盪器即時合成：只有通用和弦進行與隨機風鈴，
+       沒有引用任何現成歌曲/旋律，也沒有載入任何音檔，無版權問題。 */
+    startMenuMusic: function () {
+      init();
+      if (!ctx || menuMusicOn) return;
+      menuMusicOn = true;
+      if (ctx.state === 'suspended') ctx.resume();
+      playMenuChord();
+      menuTimer = setInterval(playMenuChord, 5000);
+    },
+    stopMenuMusic: function () {
+      menuMusicOn = false;
+      if (menuTimer) { clearInterval(menuTimer); menuTimer = null; }
+    },
+    isMenuMusicOn: function () { return menuMusicOn; },
+
     toggle: function (on) { enabled = on; },
-    isEnabled: function () { return enabled; }
+    isEnabled: function () { return enabled; },
+
+    setVolume: function (v) {
+      v = Number(v);
+      if (isNaN(v)) return;
+      volSetting = Math.max(0, Math.min(1, v));
+      init();
+      if (master) master.gain.value = 0.6 * volSetting;
+    },
+    getVolume: function () { return volSetting; }
   };
+
+  /* 選單音樂：四個通用和弦循環（Am–F–C–G），慢速長音墊底 */
+  var menuMusicOn = false;
+  var menuTimer = null;
+  var menuChordIdx = 0;
+  var MENU_CHORDS = [
+    [110.00, 130.81, 164.81],   // Am
+    [87.31, 110.00, 130.81],    // F
+    [130.81, 164.81, 196.00],   // C
+    [98.00, 123.47, 146.83]     // G
+  ];
+  function playMenuChord() {
+    if (!ctx || !menuMusicOn || !enabled) return;
+    var chord = MENU_CHORDS[menuChordIdx % MENU_CHORDS.length];
+    menuChordIdx++;
+    var t = ctx.currentTime;
+    var dur = 5.2;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(850, t);
+    filter.frequency.linearRampToValueAtTime(1400, t + dur * 0.5);
+    filter.Q.value = 0.6;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    filter.connect(g);
+    g.connect(master);
+    for (var ci = 0; ci < chord.length; ci++) {
+      var osc = ctx.createOscillator();
+      osc.type = ci === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = chord[ci];
+      var og = ctx.createGain();
+      og.gain.value = ci === 0 ? 0.7 : 0.32;
+      osc.connect(og);
+      og.connect(filter);
+      osc.start(t);
+      osc.stop(t + dur + 0.1);
+    }
+    /* 偶爾一顆高音風鈴點綴 */
+    if (Math.random() < 0.45) {
+      var bell = ctx.createOscillator();
+      bell.type = 'sine';
+      bell.frequency.value = chord[2] * 4;
+      var bg = ctx.createGain();
+      bg.gain.setValueAtTime(0.0001, t + 0.6);
+      bg.gain.exponentialRampToValueAtTime(0.010, t + 0.72);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      bell.connect(bg);
+      bg.connect(master);
+      bell.start(t + 0.6);
+      bell.stop(t + 2.6);
+    }
+  }
 })();

@@ -201,6 +201,9 @@
 
   function drawNameSprite(sp) {
     var cv = sp.userData.canvas, g = sp.userData.ctx;
+    var tr = (window.I18N && window.I18N.tr) ? window.I18N.tr : function (x) { return x; };
+    var dispName = tr(sp.userData.name);
+    var dispSlogan = sp.userData.slogan ? tr(sp.userData.slogan) : '';
     g.clearRect(0, 0, cv.width, cv.height);
     /* 血條底 */
     g.fillStyle = 'rgba(0,0,0,.65)';
@@ -212,18 +215,18 @@
     g.font = 'bold 26px system-ui, sans-serif';
     g.textAlign = 'center';
     g.fillStyle = 'rgba(0,0,0,.6)';
-    g.fillText(sp.userData.name, 129, 25);
+    g.fillText(dispName, 129, 25);
     g.fillStyle = sp.userData.team === 'blue' ? '#6fb6ff' : '#ffb454';
-    g.fillText(sp.userData.name, 128, 24);
+    g.fillText(dispName, 128, 24);
     /* 吸粉標語：每個人都不同（循環），描邊保證清晰 */
-    if (sp.userData.slogan) {
+    if (dispSlogan) {
       g.font = 'bold 17px "Microsoft JhengHei", system-ui, sans-serif';
       g.textAlign = 'center';
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(0,0,0,.92)';
-      g.strokeText(sp.userData.slogan, 128, 48);
+      g.strokeText(dispSlogan, 128, 48);
       g.fillStyle = sp.userData.team === 'blue' ? '#bfe3ff' : '#ffe066';
-      g.fillText(sp.userData.slogan, 128, 48);
+      g.fillText(dispSlogan, 128, 48);
     }
     sp.userData.tex.needsUpdate = true;
   }
@@ -744,6 +747,20 @@
     return false;
   };
 
+  /* 2026-11-20：逛街模式的遊客——在地圖各處隨機挑落腳點 */
+  Bot.prototype.pickWanderPoint = function () {
+    var md = this.mapData;
+    var pool = md.spawns.blue.concat(md.spawns.orange);
+    if (md.roofMode) pool = md.spawns.blue.concat(md.spawns.orange);
+    var p = pool[Math.floor(Math.random() * pool.length)];
+    var ang = Math.random() * Math.PI * 2;
+    var r = Math.random() * 7;
+    var x = p.x + Math.cos(ang) * r;
+    var z = p.z + Math.sin(ang) * r;
+    if (hitsBox(x, z, 0.6, md.colliders, 0)) return { x: p.x, z: p.z };
+    return { x: x, z: z };
+  };
+
   /* 寵物小動作：身體漂浮搖擺、尾巴搖、隨機眨眼 */
   Bot.prototype.updatePet = function (dt) {
     if (!this.petGroup) return;
@@ -755,17 +772,27 @@
     this.petGroup.rotation.z = this.petBaseRotZ + Math.sin(t * 2.1) * 0.1 + startle;
     if (this.petTail) this.petTail.rotation.x = -0.6 + Math.sin(t * 7) * 0.45 + startle * 2;
     this.petBlinkT -= dt;
+    /* 2026-11-20：眼睛大小輕微起伏，眨眼時上下壓扁 */
+    var eyeSz2 = 1 + Math.sin(t * 1.2 + this.petPhase) * 0.12;
     if (this.petBlinkT <= 0) {
       var sy = this.petBlinkT > -0.13 ? 0.12 : 1;
-      if (this.petEyeL) this.petEyeL.scale.y = sy;
-      if (this.petEyeR) this.petEyeR.scale.y = sy;
+      if (this.petEyeL) this.petEyeL.scale.set(eyeSz2, sy, 1);
+      if (this.petEyeR) this.petEyeR.scale.set(eyeSz2, sy, 1);
       if (this.petBlinkT < -0.35) this.petBlinkT = 2.2 + Math.random() * 4;
+    } else {
+      if (this.petEyeL) this.petEyeL.scale.x = eyeSz2;
+      if (this.petEyeR) this.petEyeR.scale.x = eyeSz2;
     }
   };
 
   Bot.prototype.update = function (dt, player, game) {
     if (window.__CROWD_FREEZE) {
       this.mesh.position.set(this.pos.x, this.pos.y, this.pos.z);
+      /* 錄影用：全體轉頭盯鏡頭（含繞圈機位） */
+      if (window.__FACE_CAM && window.__CAMERA) {
+        this.mesh.lookAt(window.__CAMERA.position.x, this.pos.y + 1.15, window.__CAMERA.position.z);
+        if (window.__FACE_CAM_FLIP) this.mesh.rotation.y += Math.PI;
+      }
       return;
     }
     if (!this.alive) {
@@ -874,6 +901,42 @@
       this.defusing = false;
 
       var dest = null;
+      if (this.peaceful) {
+        /* 2026-11-20：遊客 AI——全圖隨機溜達，不進戰鬥邏輯 */
+        this._wanderT = (this._wanderT || 0) - dt;
+        if (this._wanderT <= 0 || !this._wanderDest) {
+          this._wanderT = 3 + Math.random() * 4;
+          this._wanderDest = this.pickWanderPoint();
+          this.repath(this._wanderDest.x, this._wanderDest.z);
+        }
+        dest = this._wanderDest;
+        /* 2026-11-20：被召喚時走到玩家周圍圍成一圈，站好面向玩家 */
+        var sum = window.__SUMMON;
+        if (this._summonActive && sum && sum.active) {
+          /* 2026-11-20：站到玩家身後排好，別堵在鏡頭前面 */
+          var nSlots = 10;
+          var back = (player ? player.yaw : 0) + Math.PI;
+          var rel = (this._summonSlot % nSlots) / (nSlots - 1) - 0.5;
+          var sang = back + rel * 2.0;
+          var srad = 2.6 + Math.floor(this._summonSlot / nSlots) * 1.5;
+          var stx = sum.x + Math.sin(sang) * srad;
+          var stz = sum.z + Math.cos(sang) * srad;
+          dest = { x: stx, z: stz };
+          if (Math.hypot(stx - this.pos.x, stz - this.pos.z) < 1.0) {
+            dest = null;
+            if (player) this.yaw = Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+          }
+        }
+        /* 玩家靠近時轉頭看玩家（互動感），但別貼到玩家臉上 */
+        if (player) {
+          var pdist = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+          if (pdist < 1.9) dest = null;
+          if (pdist < 6) {
+            this.yaw = lerpAngle(this.yaw, Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z),
+              1 - Math.pow(0.02, dt));
+          }
+        }
+      } else {
       var bomb = game.bomb;
       var defuseMode = game.mode === 'defuse' && !!bomb;
 
@@ -943,6 +1006,7 @@
           dest = this.wander || site2;
         }
       }
+      }   /* 結束 peaceful 判斷 */
 
       if (dest) {
         var needRepath = !this.path || this.pathIdx >= this.path.length;
@@ -1192,6 +1256,10 @@
     while (d < -Math.PI) d += Math.PI * 2;
     return a + d * Math.min(1, t);
   }
+
+  Bot.prototype.refreshLabel = function () {
+    if (this.label) drawNameSprite(this.label);
+  };
 
   window.CS_BOT = Bot;
   window.CS_CHARACTERS = CHARACTERS;

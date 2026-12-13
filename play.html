@@ -2,43 +2,60 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>方塊突擊 · 大番薯</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; frame-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+<title data-cn="大番薯 · 方块突击 RBMK-1000（V5.0）" data-tw="大番薯 · 方塊突擊 RBMK-1000（V5.0）" data-en="Dabanshu · Block Strike RBMK-1000 (V5.0)">大番薯 · 方塊突擊 RBMK-1000（V5.0）</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #000; color: #e8eef6; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  html, body { height: 100%; background: #000; color: #e8eef6; font-family: "Noto Sans TC", "Noto Sans SC", "Microsoft JhengHei", system-ui, sans-serif; overflow: hidden; }
   body { display: flex; flex-direction: column; }
   header {
-    height: 58px;
+    height: 48px;
     flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 0 14px;
+    gap: 10px;
+    padding: 0 12px;
     background: #10141c;
     border-bottom: 1px solid rgba(255,255,255,0.1);
   }
-  a { color: inherit; text-decoration: none; font-weight: 800; letter-spacing: 0.06em; }
+  a { color: inherit; text-decoration: none; font-weight: 800; letter-spacing: 0.05em; font-size: 14px; white-space: nowrap; }
   button { font-family: inherit; }
-  .back { color: #f5b42a; font-size: 16px; }
-  .name { font-size: 15px; opacity: 0.9; }
-  .lang { display: flex; border: 2px solid #f5b42a; border-radius: 999px; overflow: hidden; background: #000; }
-  .lang button { min-width: 4.4rem; min-height: 2.3rem; border: 0; background: transparent; color: #fff; font-weight: 900; font-size: 15px; cursor: pointer; }
+  .back { color: #f5b42a; }
+  .mid { display: flex; align-items: center; gap: 8px; }
+  .ver { font-size: 11.5px; font-weight: 800; color: #7dffe2; background: rgba(46,230,200,.14); border: 1px solid rgba(46,230,200,.4); padding: 2px 8px; border-radius: 999px; }
+  .lang { display: flex; border: 1.5px solid #f5b42a; border-radius: 999px; overflow: hidden; background: #000; }
+  .lang button { min-width: 2.7rem; min-height: 1.95rem; border: 0; background: transparent; color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; }
   .lang button.on { background: #f5b42a; color: #1a1204; }
+  .rlinks { display: flex; align-items: center; gap: 12px; }
+  .rlinks a:hover { color: #f5b42a; }
   iframe { flex: 1; width: 100%; border: 0; background: #000; }
+  @media (max-height: 480px) {
+    header { height: 36px; padding: 0 10px; }
+    .ver { display: none; }
+    .lang button { min-width: 2.3rem; min-height: 1.65rem; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
   <header>
-    <a class="back" href="./" data-zh="← 返回大廳" data-en="← Back to hall">← 返回大廳</a>
-    <div class="lang" role="group" aria-label="語言 Language">
-      <button type="button" data-lang-switch="zh">中文</button>
-      <button type="button" data-lang-switch="en">EN</button>
+    <a class="back" href="./" data-cn="← 大厅" data-tw="← 大廳" data-en="← Hall">← 大廳</a>
+    <div class="mid">
+      <span class="ver" data-cn="方块突击 V5.0" data-tw="方塊突擊 V5.0" data-en="Block Strike V5.0">方塊突擊 V5.0</span>
+      <div class="lang" role="group" aria-label="語言 Language">
+        <button type="button" data-lang-switch="zh-CN">简</button>
+        <button type="button" data-lang-switch="zh-TW">繁</button>
+        <button type="button" data-lang-switch="en">EN</button>
+      </div>
     </div>
-    <a href="guide/" data-zh="介紹" data-en="Guide">介紹</a>
+    <div class="rlinks">
+      <a href="guide/#versions" data-cn="版本" data-tw="版本" data-en="History">版本</a>
+      <a href="guide/" data-cn="介绍" data-tw="介紹" data-en="Guide">介紹</a>
+    </div>
   </header>
-  <iframe src="game/" title="方塊突擊" allow="fullscreen; pointer-lock"></iframe>
+  <iframe src="game/" title="大番薯 · 方塊突擊 RBMK-1000 V5.0" allow="fullscreen; pointer-lock"></iframe>
   <script src="assets/lang.js"></script>
 </body>
 </html>

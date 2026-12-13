@@ -1,4 +1,4 @@
-/* net.js —— 連線介面預留（V2 仍是單機，先把 host/join/快照介面固定下來）
+/* net.js —— 連線介面預留（V5.0 單機／電腦手機雙端版，預留 host/join/快照介面）
  *
  * 之後要接 WebSocket / WebRTC 時，只要替換 NET 內部的 transport，
  * game.js 只需要在每個固定 tick 呼叫 NET.pushSnapshot()，並在
@@ -8,12 +8,12 @@
   'use strict';
 
   var NET = {
-    version: 2,
-    enabled: false,          // 本版固定 false：單機
+    version: 5,
+    enabled: false,
     status: 'offline',       // offline | hosting | joining | connected | error
     room: null,
     peers: 0,
-    tickRate: 20,            // 之後同步用的固定 tick（每秒 20 次）
+    tickRate: 20,
     lastSnapshot: null,
     onSnapshot: null,
 
@@ -21,12 +21,12 @@
 
     host: function () {
       NET.status = 'error';
-      return { ok: false, reason: 'V2 為單機版，連線功能尚未啟用（介面已預留）' };
+      return { ok: false, reason: 'V5.0 為單機雙端版，多人即時連線介面已預留' };
     },
 
     join: function () {
       NET.status = 'error';
-      return { ok: false, reason: 'V2 為單機版，連線功能尚未啟用（介面已預留）' };
+      return { ok: false, reason: 'V5.0 為單機雙端版，多人即時連線介面已預留' };
     },
 
     leave: function () {
@@ -35,7 +35,6 @@
       NET.peers = 0;
     },
 
-    /* 壓成可傳輸的狀態；之後換成二進位或 delta 都可以 */
     pushSnapshot: function (state) {
       NET.lastSnapshot = state;
       return state;
