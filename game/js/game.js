@@ -176,7 +176,16 @@
   renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !isFastTest });
   /* 1.0 像素比：高 DPI 螢幕上更順，方塊風也不需要 1.5 倍解析度 */
   renderer.setPixelRatio(isFastTest ? 0.35 : 1);
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  function getRealViewport() {
+    var vv = window.visualViewport;
+    var w = Math.round((vv && vv.width) || document.documentElement.clientWidth || window.innerWidth || 960);
+    var h = Math.round((vv && vv.height) || document.documentElement.clientHeight || window.innerHeight || 600);
+    if (window.innerWidth && Math.abs(w - window.innerWidth) > 120) w = window.innerWidth;
+    if (window.innerHeight && Math.abs(h - window.innerHeight) > 160) h = window.innerHeight;
+    return { w: Math.max(1, w), h: Math.max(1, h) };
+  }
+  var _vp0 = getRealViewport();
+  renderer.setSize(_vp0.w, _vp0.h);
   renderer.shadowMap.enabled = !isFastTest;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   window.__RENDERER = renderer;   /* 设置菜单（settings.js）用来切画质 */
@@ -189,7 +198,24 @@
   scene.background = new THREE.Color(0xd6e6e8);
   scene.fog = new THREE.Fog(0xd0dedf, 80, 200);
 
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 460);
+  var baseCamFov = 75;
+  function calcAdaptiveFov(base) {
+    var asp = (camera && camera.aspect) ? camera.aspect : (_vp0.w / _vp0.h);
+    if (asp >= 1.15) return base;
+    var eff = Math.pow(Math.max(0.38, asp) / 1.15, 0.58);
+    var rad = base * Math.PI / 180;
+    var out = Math.atan(Math.tan(rad * 0.5) / eff) * 2 * 180 / Math.PI;
+    return Math.min(104, out);
+  }
+  function setBaseFov(base) {
+    baseCamFov = base;
+    if (camera) {
+      camera.fov = calcAdaptiveFov(base);
+      camera.updateProjectionMatrix();
+    }
+  }
+  camera = new THREE.PerspectiveCamera(75, _vp0.w / _vp0.h, 0.05, 460);
+  setBaseFov(75);
   window.__CAMERA = camera;
   camera.rotation.order = 'YXZ';
   scene.add(camera);
@@ -1371,8 +1397,7 @@
     player.reloadT = 0;
     player.scoped = false;
     player.switchAccT = instant ? 0 : 0.2;
-    camera.fov = 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     elScope.style.display = 'none';
     elCross.classList.remove('hidden');
     player.switching = !instant;
@@ -1722,11 +1747,39 @@
     }
   });
 
-  window.addEventListener('resize', function () {
-    camera.aspect = window.innerWidth / window.innerHeight;
+  function syncViewportSize() {
+    var vp = getRealViewport();
+    camera.aspect = vp.w / vp.h;
+    if (!photoMode && !window.__FREECAM && !window.__POSE) {
+      camera.fov = calcAdaptiveFov(baseCamFov);
+    }
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+    renderer.setSize(vp.w, vp.h);
+    if (bloomFx) {
+      var rw = Math.max(2, renderer.domElement.width);
+      var rh = Math.max(2, renderer.domElement.height);
+      var bw = Math.max(2, Math.floor(rw / 4));
+      var bh = Math.max(2, Math.floor(rh / 4));
+      bloomFx.sceneRT.setSize(rw, rh);
+      bloomFx.b1.setSize(bw, bh);
+      bloomFx.b2.setSize(bw, bh);
+      bloomFx.b3.setSize(bw, bh);
+      if (bloomFx.blurMat && bloomFx.blurMat.uniforms && bloomFx.blurMat.uniforms.texel) {
+        bloomFx.blurMat.uniforms.texel.value.set(1 / bw, 1 / bh);
+      }
+    }
+  }
+  function scheduleViewportSync() {
+    syncViewportSize();
+    setTimeout(syncViewportSize, 60);
+    setTimeout(syncViewportSize, 180);
+    setTimeout(syncViewportSize, 420);
+  }
+  window.addEventListener('resize', scheduleViewportSync);
+  window.addEventListener('orientationchange', scheduleViewportSync);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleViewportSync);
+  }
 
   /* ---------- 選單 ---------- */
   /* 2026-11-20：選單背景音樂——瀏覽器要求先有互動，所以在選單首次點擊/按鍵時啟動 */
@@ -2201,8 +2254,7 @@
     player.switchAccT = 0;
     player.vel.set(0, 0, 0);
     player.current = bestWeapon();
-    camera.fov = 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     elScope.style.display = 'none';
     elCross.classList.remove('hidden');
     mapData.roofMode = roofMode;
@@ -2251,8 +2303,7 @@
     player.switching = false;
     player.switchAccT = 0;
     player.vel.set(0, 0, 0);
-    camera.fov = 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     elScope.style.display = 'none';
     elCross.classList.remove('hidden');
 
@@ -2345,10 +2396,9 @@
     player.reloadT = 0;
     player.vel.set(0, 0, 0);
     playerDeathT = 0;
-    camera.fov = 75;
     camera.rotation.z = 0;
     camera.rotation.x = 0;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     elScope.style.display = 'none';
     elCross.classList.remove('hidden');
     ggGivePlayer();
@@ -2876,8 +2926,7 @@
     player.hurtKickYaw = 0;
     player.vel.set(0, 0, 0);
     player.current = bestWeapon();
-    camera.fov = 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     elScope.style.display = 'none';
     elCross.classList.remove('hidden');
 
@@ -3964,8 +4013,7 @@
     if (!W || W.type === 'melee' || W.type === 'grenade' || !player.alive) return;
     player.scoped = !player.scoped;
     var fullScope = !!W.scope;
-    camera.fov = player.scoped ? (fullScope ? (W.zoomFov || 32) : 54) : 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(player.scoped ? (fullScope ? (W.zoomFov || 32) : 54) : 75);
     elScope.style.display = (player.scoped && fullScope) ? 'block' : 'none';
     elCross.classList.toggle('hidden', player.scoped && fullScope);
     updateViewModel();
@@ -4083,8 +4131,7 @@
       playerDeathT = 0;
       stats.deaths++;
       player.scoped = false;
-      camera.fov = 75;
-      camera.updateProjectionMatrix();
+      setBaseFov(75);
       elScope.style.display = 'none';
       elCross.classList.add('hidden');
       if (bot) {
@@ -4941,9 +4988,12 @@
     }
     var sw = player.switching ? Math.sin(Math.min(1, player.switchT / player.switchDur) * Math.PI) : 0;
     var cel = playerCelebrateT > 0 ? Math.min(1, playerCelebrateT * 3) : 0;
-    viewRoot.position.x = 0.19 + Math.sin(elapsed * 7) * Math.min(0.008, player.speedXZ * 0.0016);
+    var _pAsp = camera.aspect || 1;
+    var _vxBase = _pAsp < 1 ? (0.11 + 0.08 * Math.max(0.4, _pAsp)) : 0.19;
+    var _vzBase = _pAsp < 1 ? (-0.54 + 0.08 * Math.max(0.4, _pAsp)) : -0.46;
+    viewRoot.position.x = _vxBase + Math.sin(elapsed * 7) * Math.min(0.008, player.speedXZ * 0.0016);
     viewRoot.position.y = -0.20 - sw * 0.42 + cel * 0.13;
-    viewRoot.position.z = -0.46 + player.recoilPitch * 0.5;
+    viewRoot.position.z = _vzBase + player.recoilPitch * 0.5;
     viewRoot.rotation.x = player.recoilPitch * 0.9;
     viewRoot.rotation.z = cel * 0.18;
     player.recoilPitch *= Math.exp(-8 * dt);
@@ -5607,8 +5657,7 @@
     document.body.classList.remove('photo-mode');
     if (elHUD && !photoHudWasHidden) elHUD.classList.remove('hidden');
     if (elAnnounce) elAnnounce.style.display = '';
-    camera.fov = photoOldFov || 75;
-    camera.updateProjectionMatrix();
+    setBaseFov(75);
     if (elCross && camMode === 0) elCross.classList.remove('hidden');
     if (camMode === 0 && playerBody) playerBody.group.visible = false;
     return true;
