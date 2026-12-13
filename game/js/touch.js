@@ -81,7 +81,13 @@
     '#portraitTip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:48;display:none;',
     '  background:rgba(14,20,30,.92);border:1px solid rgba(247,164,29,.65);color:#ffe6a3;border-radius:999px;',
     '  padding:6px 14px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.6);cursor:pointer;}',
-    '#portraitTip.show{display:block;}'
+    '#portraitTip.show{display:none !important;}',
+    '@media (orientation: portrait) and (max-width: 620px){',
+    '  .tTopBar{top:max(88px,calc(env(safe-area-inset-top) + 78px));gap:4px;}',
+    '  .tPill{height:25px;padding:0 8px;font-size:10.5px;}',
+    '  .tCluster{right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));transform:scale(.84);transform-origin:right bottom;}',
+    '  #leftHintRing{left:max(14px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));transform:scale(.85);transform-origin:left bottom;}',
+    '}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -100,6 +106,7 @@
     '  <button type="button" class="tPill" id="tbAct">下包/拆包</button>',
     '  <button type="button" class="tPill" id="tbTab">計分板</button>',
     '  <button type="button" class="tPill" id="tbGuide">圖解</button>',
+    '  <button type="button" class="tPill" id="tbFs">⛶ 全屏</button>',
     '  <button type="button" class="tPill" id="tbPause">暫停</button>',
     '</div>',
     '<div class="tCluster">',
@@ -606,5 +613,70 @@
   syncModeButtons();
   setInterval(refreshState, 200);
   window.addEventListener('resize', function () { syncModeButtons(); refreshState(); });
+
+  /* v5.1 全屏與主畫面 App 模式支援 */
+  (function initRbmkFullscreen() {
+    if (window.top !== window.self) {
+      var hl = document.getElementById('topHallLink');
+      if (hl) hl.style.display = 'none';
+    }
+    function checkSA() {
+      var isSA = !!(window.navigator.standalone ||
+        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)));
+      document.body.classList.toggle('is-standalone', isSA);
+    }
+    checkSA();
+    var topFs = document.getElementById('topFsBtn');
+    var tbFs = document.getElementById('tbFs');
+    var toast = document.getElementById('fsGuideToast');
+    var closeBtn = document.getElementById('fsgCloseBtn');
+    function syncFsTxt() {
+      checkSA();
+      var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      var lbl = inFs ? tr('⛶ 退出') : tr('⛶ 全屏');
+      if (topFs) topFs.textContent = lbl;
+      if (tbFs) tbFs.textContent = lbl;
+    }
+    function triggerFs() {
+      var targetEl = document.documentElement;
+      try { if (window.top !== window.self && window.parent && window.parent.document) targetEl = window.parent.document.documentElement; } catch (e) {}
+      var docObj = targetEl.ownerDocument || document;
+      var inFs = !!(docObj.fullscreenElement || docObj.webkitFullscreenElement);
+      if (inFs) {
+        if (docObj.exitFullscreen) docObj.exitFullscreen().catch(function(){});
+        else if (docObj.webkitExitFullscreen) docObj.webkitExitFullscreen();
+        return;
+      }
+      var req = targetEl.requestFullscreen || targetEl.webkitRequestFullscreen;
+      if (req) {
+        try {
+          var p = req.call(targetEl);
+          if (p && p.then) {
+            p.then(function () {
+              if (screen.orientation && screen.orientation.unlock) {
+                try { screen.orientation.unlock(); } catch (e) {}
+              }
+              window.dispatchEvent(new Event('resize'));
+            }).catch(function () {
+              if (toast) toast.classList.add('show');
+            });
+          }
+          return;
+        } catch (e) {}
+      }
+      if (toast) toast.classList.add('show');
+    }
+    if (topFs) topFs.addEventListener('click', triggerFs);
+    if (tbFs) tbFs.addEventListener('click', triggerFs);
+    if (closeBtn && toast) {
+      closeBtn.addEventListener('click', function () { toast.classList.remove('show'); });
+      toast.addEventListener('click', function (e) { if (e.target === toast) toast.classList.remove('show'); });
+    }
+    document.addEventListener('fullscreenchange', syncFsTxt);
+    document.addEventListener('webkitfullscreenchange', syncFsTxt);
+    setInterval(syncFsTxt, 1200);
+    syncFsTxt();
+  })();
+
   refreshState();
 })();

@@ -1,0 +1,18 @@
+{
+  "name": "方塊突擊 RBMK-1000",
+  "short_name": "方塊突擊",
+  "description": "大番薯 · 方塊突擊 RBMK-1000 全屏直玩版",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "./assets/cannikin_logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

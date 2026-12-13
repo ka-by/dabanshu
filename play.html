@@ -38,6 +38,16 @@
     .lang button { min-width: 2.3rem; min-height: 1.65rem; font-size: 12px; }
   }
 </style>
+<script>
+(function(){
+  if (/[?&]bar=1/.test(location.search)) return;
+  var isMob = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent || '') ||
+    !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
+  if (isMob) {
+    window.location.replace('game/' + (location.search || ''));
+  }
+})();
+</script>
 </head>
 <body>
   <header>

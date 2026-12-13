@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#071018">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./assets/cannikin_logo.jpg">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
 <title data-cn="大番薯 · 方块突击 RBMK-1000（V5.0）" data-tw="大番薯 · 方塊突擊 RBMK-1000（V5.0）" data-en="Dabanshu · Block Strike RBMK-1000 (V5.0)">大番薯 · 方塊突擊 RBMK-1000（V5.0）</title>
 <style>
   :root { --amber: #f5b42a; --fog: #f4f7fb; --teal: #2ee6c8; }
@@ -221,5 +227,15 @@
     <footer data-cn="CANNIKIN GAMING · 大番薯 aBcDIQ180 · 方块突击 RBMK-1000 V5.0" data-tw="CANNIKIN GAMING · 大番薯 aBcDIQ180 · 方塊突擊 RBMK-1000 V5.0" data-en="CANNIKIN GAMING · Dabanshu aBcDIQ180 · Block Strike RBMK-1000 V5.0">CANNIKIN GAMING · 大番薯 aBcDIQ180 · 方塊突擊 RBMK-1000 V5.0</footer>
   </div>
   <script src="assets/lang.js"></script>
+  <script>
+  (function(){
+    var isMob = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent || '') ||
+      !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
+    if (isMob) {
+      var links = document.querySelectorAll('a[href="play.html"]');
+      for (var i = 0; i < links.length; i++) links[i].setAttribute('href', 'game/');
+    }
+  })();
+  </script>
 </body>
 </html>
